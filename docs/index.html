@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f14" />
+  <link rel="icon" href="./logos/logo-mark.svg" />
+  <title>RIVERS MALL · Cúcuta · Visor 3D</title>
+  <script type="module" crossorigin src="/rivers-cucuta/assets/index-BDYvzF1_.js"></script>
+  <link rel="modulepreload" crossorigin href="/rivers-cucuta/assets/cesium-Dvd0rG-U.js">
+  <link rel="stylesheet" crossorigin href="/rivers-cucuta/assets/index-yMOnVhvz.css">
+</head>
+<body>
+  <div id="cesiumContainer"></div>
+
+  <header class="brand">
+    <div class="brand-logos" aria-label="Rivers Mall">
+      <img class="brand-logo" src="./logos/logo-mark.svg" alt="Rivers Mall" />
+    </div>
+    <span class="text">
+      <strong>RIVERS MALL</strong>
+      <small>Cúcuta · contexto urbano 3D</small>
+    </span>
+  </header>
+
+  <div class="clock" hidden>
+    <span id="clockLabel">10:10</span>
+  </div>
+
+  <div id="hint">Arrastra para orbitar · Clic derecho o Shift para desplazar · Rueda para acercar · Clic en un edificio para seleccionarlo y pivotar · Doble clic para enfocar · WASD para avanzar</div>
+
+  <div id="status" class="chip" hidden><span class="dot"></span><span id="statusText"></span></div>
+
+  <aside id="card" class="card" hidden>
+    <button id="cardClose" aria-label="Cerrar">×</button>
+    <small id="cardKind">Edificación</small>
+    <strong id="cardTitle"></strong>
+    <dl id="cardData"></dl>
+    <div class="row"><button id="cardFocus">Enfocar</button><button id="cardWalk">Ir a pie</button></div>
+  </aside>
+
+  <nav class="dock">
+    <div class="group" role="group" aria-label="Hora del día" hidden style="display:none">
+      <button data-light="dia" class="on">Día</button>
+      <button data-light="tarde">Tarde</button>
+      <button data-light="noche">Noche</button>
+    </div>
+    <span class="sep" aria-hidden="true" style="display:none"></span>
+    <div class="group" role="group" aria-label="Vistas">
+      <button data-view="general">Vista general</button>
+      <button data-view="aerial">Aérea</button>
+      <button data-view="lote" class="on">Lote Rivers Mall</button>
+    </div>
+    <span class="sep" aria-hidden="true"></span>
+    <div class="group" role="group" aria-label="Recorrido">
+      <button id="btnPedestrian" title="Recorrido a pie">A pie</button>
+      <button id="btnOrbit" title="Giro automático de 360°">Giro 360°</button>
+    </div>
+  </nav>
+
+  <div id="loading">
+    <div class="inner">
+      <div class="logos">
+        <img class="logo-baco" src="./logos/logo-mark.svg" alt="Rivers Mall" />
+      </div>
+      <h2>Rivers Mall</h2>
+      <p class="sub">Cúcuta · contexto, vías y ciudad en 3D</p>
+      <div class="track"><div id="loadBar"></div></div>
+      <div class="meta">
+        <span id="loadLabel">Cargando el contexto...</span>
+        <span id="loadPct">0%</span>
+      </div>
+      <button id="btnEntrar" disabled>Cargando…</button>
+    </div>
+  </div>
+
+</body>
+</html>

@@ -1,0 +1,133 @@
+/**
+ * Árboles reales del sector: donde la ortofoto (Esri z18, ~0,6 m/px) es follaje
+ * y la superficie medida en la malla de Google está > 2,5 m sobre el terreno.
+ * Se reparten con separación mínima según la altura de la copa; especie según porte.
+ * Salida en el formato de instancias de HLF: build/ue/Arboles_<especie>.json  (x,y,z cm Unreal [Y=Sur], giro°, escala h, escala v)
+ */
+import sharp from 'sharp';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { toENU, LA0, LO0 } from './geo.mjs';
+import { cargarDTM } from './dtm.mjs';
+
+const LIM = 870, Z = 18;
+const n2 = 2 ** Z;
+const tx = (lo) => ((lo + 180) / 360) * n2;
+const ty = (la) => ((1 - Math.asinh(Math.tan((la * Math.PI) / 180)) / Math.PI) / 2) * n2;
+const lo0 = LO0 - LIM / 110275, lo1 = LO0 + LIM / 110275, la0 = LA0 - LIM / 110595, la1 = LA0 + LIM / 110595;
+const X0 = Math.floor(tx(lo0)), X1 = Math.floor(tx(lo1)), Y0 = Math.floor(ty(la1)), Y1 = Math.floor(ty(la0));
+const W = (X1 - X0 + 1) * 256, H = (Y1 - Y0 + 1) * 256;
+mkdirSync('build/orto', { recursive: true });
+const ORTO = 'build/orto/z18.png';
+if (!existsSync(ORTO)) {
+  const comps = [];
+  const jobs = [];
+  for (let x = X0; x <= X1; x++) for (let y = Y0; y <= Y1; y++) jobs.push([x, y]);
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    while (jobs.length) {
+      const [x, y] = jobs.shift();
+      for (let k = 0; k < 3; k++) {
+        try {
+          const b = Buffer.from(await (await fetch(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${Z}/${y}/${x}`)).arrayBuffer());
+          comps.push({ input: b, left: (x - X0) * 256, top: (y - Y0) * 256 }); break;
+        } catch { /* reintento */ }
+      }
+    }
+  }));
+  await sharp({ create: { width: W, height: H, channels: 3, background: '#000' }, limitInputPixels: false }).composite(comps).png().toFile(ORTO);
+  console.log('ortofoto', W, 'x', H, comps.length, 'teselas');
+}
+if (process.argv[2] === 'orto') process.exit(0);
+const T = cargarDTM();
+const H0 = +T.h(0, 0).toFixed(2);
+const { data, info } = await sharp(ORTO, { limitInputPixels: false }).removeAlpha().blur(1.2).raw().toBuffer({ resolveWithObject: true });
+// px -> ENU
+const px2enu = (px, py) => {
+  const lo = ((X0 + px / 256) / n2) * 360 - 180;
+  const la = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (Y0 + py / 256)) / n2))) * 180) / Math.PI;
+  return toENU(lo, la);
+};
+const enu2px = (e, n) => { const lo = LO0 + e / 110275.12, la = LA0 + n / 110595.15; return [(tx(lo) - X0) * 256, (ty(la) - Y0) * 256]; };
+
+// máscara de huellas y calzadas (no hay árboles ahí)
+const ocup = new Uint8Array(info.width * info.height);
+const edif = JSON.parse(readFileSync('build/huellas.json', 'utf8'));
+const fill = (ring) => {
+  const P = ring.map(([e, n]) => enu2px(e, n));
+  let y0 = 1e9, y1 = -1e9; for (const [, y] of P) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  for (let y = Math.max(0, Math.floor(y0)); y <= Math.min(info.height - 1, Math.ceil(y1)); y++) {
+    const xs = [];
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if (yi > y !== yj > y) xs.push(xi + ((y - yi) * (xj - xi)) / (yj - yi)); }
+    xs.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < xs.length; k += 2) for (let x = Math.max(0, Math.floor(xs[k])); x <= Math.min(info.width - 1, Math.ceil(xs[k + 1])); x++) ocup[y * info.width + x] = 1;
+  }
+};
+for (const r of edif) fill(r.map(([lo, la]) => toENU(lo, la)));
+const osm = JSON.parse(readFileSync('build/osm/osm.json', 'utf8'));
+for (const v of osm.vias) {
+  if (v.t === 'footway' || v.t === 'path') continue;
+  const r = v.w / 2 + 0.3;
+  for (let k = 0; k + 1 < v.pts.length; k++) {
+    const [a, b] = [v.pts[k], v.pts[k + 1]]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.1) continue;
+    const nx = (-(b[1] - a[1]) / L) * r, ny = ((b[0] - a[0]) / L) * r;
+    fill([[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]]);
+  }
+}
+for (const r of osm.agua) if (r.length > 3) fill(r);
+const LOTE = JSON.parse(readFileSync('build/lote.json', 'utf8'));
+const pip = (x, y, r) => { let s = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) s = !s; } return s; };
+
+// candidatos: follaje (verde dominante) con copa > 2,5 m sobre el DTM
+const STEP = 3; // px (~1,8 m)
+const cand = [];
+for (let y = 0; y < info.height; y += STEP) for (let x = 0; x < info.width; x += STEP) {
+  const i = (y * info.width + x) * 3, R = data[i], G = data[i + 1], B = data[i + 2];
+  if (ocup[y * info.width + x]) continue;
+  const exg = 2 * G - R - B, lum = (R + G + B) / 3;
+  if (exg < 9 || lum > 165 || G < R * 1.0 || G < B) continue;
+  const [e, n] = px2enu(x, y);
+  if (Math.abs(e) > LIM || Math.abs(n) > LIM) continue;
+  if (pip(e, n, LOTE)) continue;
+  // porte por densidad de follaje alrededor (15 m): bosque alto, árbol de calle más bajo
+  let v = 0, tt = 0;
+  for (let oy = -24; oy <= 24; oy += 6) for (let ox = -24; ox <= 24; ox += 6) {
+    const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx >= info.width || yy >= info.height) continue;
+    const j = (yy * info.width + xx) * 3; tt++; if (2 * data[j + 1] - data[j] - data[j + 2] >= 9 && data[j + 1] >= data[j]) v++;
+  }
+  const dens = v / tt;
+  const alto = 4.5 + dens * 11 + Math.random() * 4;
+  cand.push([e, n, alto, exg - lum * 0.3 + Math.random() * 8]);
+}
+cand.sort((a, b) => b[3] - a[3]);
+// separación mínima ~ radio de copa (rejilla hash)
+const C = 4, hashG = new Map();
+const kk = (i, j) => i * 100003 + j;
+const elegidos = [];
+for (const c of cand) {
+  const sep = Math.max(3.2, Math.min(7.5, c[2] * 0.42));
+  const i0 = Math.floor(c[0] / C), j0 = Math.floor(c[1] / C);
+  let ok = true;
+  for (let i = i0 - 2; i <= i0 + 2 && ok; i++) for (let j = j0 - 2; j <= j0 + 2 && ok; j++) for (const o of hashG.get(kk(i, j)) || []) if (Math.hypot(o[0] - c[0], o[1] - c[1]) < Math.max(sep, o[3])) { ok = false; break; }
+  if (!ok) continue;
+  const t = [c[0], c[1], c[2], sep];
+  elegidos.push(t);
+  const k = kk(i0, j0); if (!hashG.has(k)) hashG.set(k, []); hashG.get(k).push(t);
+}
+// especie por porte (trópico: copas anchas y redondas)
+const META = JSON.parse(readFileSync('C:/Users/aleja/Documents/Codex/2026-11-06/co/web/build/impostors/meta.json', 'utf8'));
+const out = {};
+const rnd = ((s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296))(4242);
+for (const [e, n, alto] of elegidos) {
+  const r = rnd();
+  const sp = alto > 13 ? (r < 0.55 ? 'jacaranda_tree' : 'island_tree_01') : alto > 8 ? (r < 0.45 ? 'island_tree_01' : r < 0.8 ? 'island_tree_02' : 'jacaranda_tree') : alto > 4.5 ? (r < 0.5 ? 'island_tree_03' : 'island_tree_02') : (r < 0.6 ? 'tree_small_02' : 'shrub_02');
+  const m = META[sp];
+  const sz = Math.max(0.6, alto / m.height_m) * (0.92 + rnd() * 0.16);
+  const sx = sz * (0.85 + rnd() * 0.3);
+  const u = T.h(e, n) - H0 - 0.1;
+  (out[sp] ??= []).push(+(e * 100).toFixed(1), +(-n * 100).toFixed(1), +(u * 100).toFixed(1), +(rnd() * 360).toFixed(1), +sx.toFixed(4), +sz.toFixed(4));
+}
+mkdirSync('build/ue', { recursive: true });
+for (const [sp, inst] of Object.entries(out)) {
+  writeFileSync(`build/ue/Arboles_${sp}.json`, JSON.stringify({ actor: 'Arboles_' + sp, n: inst.length / 6, inst }));
+  console.log(sp, inst.length / 6);
+}
+console.log('candidatos', cand.length, 'árboles', elegidos.length);
