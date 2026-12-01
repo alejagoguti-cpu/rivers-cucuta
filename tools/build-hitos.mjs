@@ -27,6 +27,12 @@ const MATS = {
   teja: { baseColorFactor: [0.66, 0.36, 0.24, 1], metallicFactor: 0, roughnessFactor: 0.85 },
   aviso: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0.3, roughnessFactor: 0.35, tex: 'aviso' },
   interior: { baseColorFactor: [0.08, 0.08, 0.09, 1], metallicFactor: 0, roughnessFactor: 0.9 },
+  concreto: { baseColorFactor: [0.27, 0.28, 0.28, 1], metallicFactor: 0, roughnessFactor: 0.92 },
+  concretoClaro: { baseColorFactor: [0.42, 0.43, 0.43, 1], metallicFactor: 0, roughnessFactor: 0.9 },
+  ladrillo: { baseColorFactor: [0.52, 0.27, 0.17, 1], metallicFactor: 0, roughnessFactor: 0.9 },
+  persiana: { baseColorFactor: [0.55, 0.57, 0.6, 1], metallicFactor: 0.6, roughnessFactor: 0.45 },
+  avisoSp: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0.2, roughnessFactor: 0.5, tex: 'spartan' },
+  avisoD1: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0.2, roughnessFactor: 0.5, tex: 'd1' },
 };
 const G = Object.fromEntries(Object.keys(MATS).map((k) => [k, { P: [], N: [], UV: [], I: [], n: 0 }]));
 const tri = (m, a, b, c, uv = [[0, 0], [1, 0], [1, 1]]) => {
@@ -191,6 +197,89 @@ if (false) {
   quad('interior', ...R.map(([e, n]) => [e, n, z0 + HV - 0.3]));
 }
 
+/* =====================================================================
+   FRENTE AL KIA (oriente de la Panamericana): dos torres de concreto gris con balcones
+   macizos sobre podio, y el comercial de 2 pisos (oficinas + Spartan / Tiendas D1)
+   ===================================================================== */
+function torreGris(A, B, D, pisos, matMuro, z0) {
+  const [u, L] = norm(A, B); const v = [-u[1], u[0]];
+  const o = [A[0] - v[0] * D, A[1] - v[1] * D];
+  const FH = 3.0, Hc = pisos * FH;
+  caja('interior', [o[0] + u[0] * 0.6 + v[0] * 0.6, o[1] + u[1] * 0.6 + v[1] * 0.6], u, L - 1.2, D - 1.2, z0, z0 + Hc, false);
+  const lados = [[o, u, L], [[o[0] + u[0] * L, o[1] + u[1] * L], v, D], [[o[0] + u[0] * L + v[0] * D, o[1] + u[1] * L + v[1] * D], [-u[0], -u[1]], L], [[o[0] + v[0] * D, o[1] + v[1] * D], [-v[0], -v[1]], D]];
+  for (let f = 0; f < pisos; f++) {
+    const zb = z0 + f * FH;
+    caja(matMuro, [o[0] - u[0] * 0.15 - v[0] * 0.15, o[1] - u[1] * 0.15 - v[1] * 0.15], u, L + 0.3, D + 0.3, zb + FH - 0.25, zb + FH);
+    for (const [so, su, SL] of lados) {
+      const nb = Math.max(1, Math.round(SL / 3.2)), bw = SL / nb;
+      for (let k = 0; k < nb; k++) {
+        const s0 = k * bw, s1 = (k + 1) * bw;
+        const balcon = SL > 20 && f >= 1 && k % 2 === f % 2 && k > 0 && k < nb - 1;
+        panel(matMuro, so, su, s0, s0 + 0.55, zb, zb + FH - 0.25, 0.02);
+        panel(matMuro, so, su, s1 - 0.55, s1, zb, zb + FH - 0.25, 0.02);
+        if (balcon) {
+          const vv = [-su[1], su[0]], out = [-vv[0], -vv[1]];
+          const P = (s, t, z) => [so[0] + su[0] * s + out[0] * t, so[1] + su[1] * s + out[1] * t, z];
+          quad(matMuro, P(s0, 0, zb + 0.15), P(s0, 1.3, zb + 0.15), P(s1, 1.3, zb + 0.15), P(s1, 0, zb + 0.15));
+          quad(matMuro, P(s0, 0, zb), P(s1, 0, zb), P(s1, 1.3, zb), P(s0, 1.3, zb));
+          quad(matMuro, P(s0, 1.3, zb), P(s0, 1.3, zb + 1.05), P(s1, 1.3, zb + 1.05), P(s1, 1.3, zb));
+          quad(matMuro, P(s0, 0, zb), P(s0, 0, zb + 1.05), P(s0, 1.3, zb + 1.05), P(s0, 1.3, zb));
+          quad(matMuro, P(s1, 1.3, zb), P(s1, 1.3, zb + 1.05), P(s1, 0, zb + 1.05), P(s1, 0, zb));
+          panel('vidrio', so, su, s0 + 0.55, s1 - 0.55, zb + 0.15, zb + FH - 0.25, -0.05);
+        } else {
+          panel(matMuro, so, su, s0 + 0.55, s1 - 0.55, zb, zb + 0.95, 0.02);
+          panel('vidrio', so, su, s0 + 0.55, s1 - 0.55, zb + 0.95, zb + FH - 0.25, -0.12);
+          panel('aluminio', so, su, (s0 + s1) / 2 - 0.03, (s0 + s1) / 2 + 0.03, zb + 0.95, zb + FH - 0.25, -0.1);
+        }
+      }
+    }
+  }
+  const zt = z0 + Hc;
+  caja(matMuro, [o[0] - u[0] * 0.15 - v[0] * 0.15, o[1] - u[1] * 0.15 - v[1] * 0.15], u, L + 0.3, D + 0.3, zt, zt + 1.1);
+  caja('concreto', [o[0] + u[0] * (L * 0.4) + v[0] * 2.5, o[1] + u[1] * (L * 0.4) + v[1] * 2.5], u, L * 0.2, D - 5, zt, zt + 3.6);
+}
+{
+  // podio común (3 pisos) bajo las dos torres
+  const P = [[116.9, 79.8], [130.4, 110.4], [113.1, 118], [99.6, 87.4]];
+  const zp = zSuelo(P);
+  const [u, L] = norm(P[0], P[1]);
+  caja('concretoClaro', P[0], u, L, Math.hypot(P[2][0] - P[1][0], P[2][1] - P[1][1]), zp, zp + 9.5);
+  torreGris([96.7, 107.5], [110.7, 139.3], 10.5, 16, 'concreto', zSuelo([[96.7, 107.5], [110.7, 139.3]]));
+  torreGris([128.4, 118.0], [141.0, 146.5], 12.0, 18, 'concretoClaro', zSuelo([[128.4, 118.0], [141.0, 146.5]]));
+}
+{
+  // comercial: fachada principal = lado occidental, hacia la Panamericana
+  const R = [[107.1, 70.9], [82.5, 81.8], [66, 44.6], [90.5, 33.7]];
+  const z0 = zSuelo(R) + 0.15;
+  const A = [66, 44.6], B = [82.5, 81.8];
+  const [u, L] = norm(A, B); const v = [-u[1], u[0]];
+  const D = Math.hypot(R[3][0] - R[2][0], R[3][1] - R[2][1]);
+  const o = [A[0] - v[0] * D, A[1] - v[1] * D];
+  caja('concretoClaro', o, u, L, D, z0, z0 + 8.2);
+  const [uf, Lf] = norm(B, A);
+  const corte = Lf * 0.42; // norte: oficinas blancas · sur: Spartan / D1
+  for (let s = 0; s < Lf - 0.1; s += 4.2) {
+    const s1 = Math.min(Lf, s + 4.2);
+    panel('concretoClaro', B, uf, s, s + 0.35, z0, z0 + 4.2, 0.02);
+    panel(s > corte && Math.round(s / 4.2) % 3 === 1 ? 'persiana' : 'vidrio', B, uf, s + 0.35, s1, z0, z0 + 3.6, 0.05);
+  }
+  panel('blanco', B, uf, 0, corte, z0 + 3.6, z0 + 4.4, 0.08);
+  for (let s = 0; s < corte; s += 2.6) panel('vidrio', B, uf, s + 0.3, Math.min(corte, s + 2.6) - 0.3, z0 + 5.0, z0 + 7.2, 0.08);
+  panel('blanco', B, uf, 0, corte, z0 + 7.2, z0 + 8.4, 0.08);
+  panel('rojo', B, uf, corte, Lf, z0 + 3.6, z0 + 4.7, 0.3);
+  panel('ladrillo', B, uf, corte, Lf, z0 + 4.7, z0 + 5.6, 0.12);
+  panel('vidrio', B, uf, corte, Lf, z0 + 5.6, z0 + 6.6, 0.1);
+  panel('ladrillo', B, uf, corte, Lf, z0 + 6.6, z0 + 7.0, 0.12);
+  panel('blanco', B, uf, corte, Lf, z0 + 7.0, z0 + 8.6, 0.14);
+  const mid = (corte + Lf) / 2;
+  panel('blanco', B, uf, mid - 2.2, mid + 2.2, z0 + 8.6, z0 + 10.2, 0.14);
+  panel('avisoSp', B, uf, corte + 1.0, mid - 2.6, z0 + 7.3, z0 + 8.3, 0.2, [[0, 1], [1, 1], [1, 0], [0, 0]]);
+  panel('avisoSp', B, uf, mid + 2.6, Lf - 1.0, z0 + 7.3, z0 + 8.3, 0.2, [[0, 1], [1, 1], [1, 0], [0, 0]]);
+  const sD = corte - 0.4;
+  panel('avisoD1', B, uf, sD - 1.1, sD + 1.1, z0 + 4.8, z0 + 7.6, 0.6, [[0, 1], [1, 1], [1, 0], [0, 0]]);
+  void o;
+}
+
 /* ---------- aviso ---------- */
 const avisoPng = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="140">
 <rect width="1024" height="140" fill="#b30a12"/>
@@ -202,12 +291,16 @@ const avisoPng = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg
 /* ---------- escritura ---------- */
 const g = new Glb();
 const avisoTex = g.image(avisoPng, 'image/png');
+const spPng = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="128"><rect width="1024" height="128" fill="#efe6d2"/><rect x="6" y="6" width="1012" height="116" fill="none" stroke="#6b4a2a" stroke-width="6"/><text x="512" y="94" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="84" fill="#6b3d1e" letter-spacing="10">SPARTAN</text></svg>`)).png().toBuffer();
+const d1Png = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="320"><rect width="256" height="320" fill="#ffffff"/><rect x="10" y="10" width="236" height="300" fill="#e30613"/><rect x="28" y="28" width="200" height="200" fill="#ffffff"/><text x="128" y="170" text-anchor="middle" font-family="Arial Black, Arial" font-weight="900" font-size="120" fill="#e30613">D1</text><text x="128" y="285" text-anchor="middle" font-family="Arial" font-weight="700" font-size="34" fill="#ffffff">Tiendas</text></svg>`)).png().toBuffer();
+const spTex = g.image(spPng, 'image/png'), d1Tex = g.image(d1Png, 'image/png');
+
 const prims = [];
 for (const [k, m] of Object.entries(MATS)) {
   const A = G[k]; if (!A.n) continue;
   const mat = { name: k, doubleSided: true, pbrMetallicRoughness: { baseColorFactor: m.baseColorFactor, metallicFactor: m.metallicFactor, roughnessFactor: m.roughnessFactor } };
   if (m.blend) mat.alphaMode = 'BLEND';
-  if (m.tex) mat.pbrMetallicRoughness.baseColorTexture = { index: avisoTex };
+  if (m.tex) mat.pbrMetallicRoughness.baseColorTexture = { index: m.tex === 'spartan' ? spTex : m.tex === 'd1' ? d1Tex : avisoTex };
   g.j.materials.push(mat);
   prims.push({ attributes: { POSITION: g.acc(new Float32Array(A.P), 'VEC3', { target: 34962, minmax: true }), NORMAL: g.acc(new Float32Array(A.N), 'VEC3', { target: 34962 }), TEXCOORD_0: g.acc(new Float32Array(A.UV), 'VEC2', { target: 34962 }) }, indices: g.acc(new Uint32Array(A.I), 'SCALAR', { target: 34963 }), material: g.j.materials.length - 1 });
 }
