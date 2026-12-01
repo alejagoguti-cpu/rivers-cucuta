@@ -23,7 +23,7 @@ const OUT = 'public/secciones/';
 const IMP_RC = 'build/impostors/';
 const META = { ...JSON.parse(readFileSync(IMP + 'meta.json', 'utf8')), ...(existsSync(IMP_RC + 'meta.json') ? JSON.parse(readFileSync(IMP_RC + 'meta.json', 'utf8')) : {}) };
 const dirDe = (k) => (existsSync(IMP_RC + k) ? IMP_RC : IMP);
-const SPECIES = ['mango', 'oiti', 'flamboyan', 'guayacan', 'almendro', 'saman', 'cocotero', 'areca', 'palma_real', 'jacaranda_tree', 'tree_small_02', 'shrub_02', 'island_tree_02'];
+const SPECIES = ['jacaranda_tree', 'island_tree_02', 'tree_small_02', 'searsia_burchellii', 'searsia_lucida', 'shrub_02', 'cocotero', 'areca', 'palma_real'];
 const SIDES = ['side', 'side45', 'side2', 'side135'];
 const SLICES = ['slice0', 'slice1', 'slice2', 'slice3'];
 

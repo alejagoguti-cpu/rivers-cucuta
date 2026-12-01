@@ -67,7 +67,7 @@ export interface Site {
 const TREE_LABEL: Record<string, string> = {
   mango: 'Mango', oiti: 'Oití', flamboyan: 'Flamboyán', guayacan: 'Guayacán amarillo', almendro: 'Almendro',
   saman: 'Samán', cocotero: 'Cocotero', areca: 'Palma areca', palma_real: 'Palma real', jacaranda_tree: 'Acacia',
-  tree_small_02: 'Arbolado joven', shrub_02: 'Arbustos', island_tree_02: 'Arbolado nativo',
+  tree_small_02: 'Arbolado joven', shrub_02: 'Arbustos', island_tree_02: 'Arbolado nativo', searsia_burchellii: 'Arbolito', searsia_lucida: 'Arbusto',
 };
 
 function pointInRing(x: number, y: number, r: [number, number][]): boolean {

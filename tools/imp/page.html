@@ -10,11 +10,11 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
 renderer.setClearColor(0x000000, 0); renderer.localClippingEnabled = true;
 document.body.appendChild(renderer.domElement);
-window.renderSpecies = async (sp) => {
-  const gltf = await new GLTFLoader().loadAsync(`/build/trees_rc/${sp}.glb`);
+window.renderSpecies = async (sp, url) => {
+  const gltf = await new GLTFLoader().loadAsync(url || `/build/trees_rc/${sp}.glb`);
   const root = gltf.scene; root.updateMatrixWorld(true);
   const lo = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e5), hi = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e5);
-  root.traverse(o => { if (o.isMesh) { const m = o.material; m.side = THREE.DoubleSide; m.clippingPlanes = [lo, hi]; if (m.map) { m.alphaTest = 0.5; m.transparent = false; } m.roughness = 0.85; m.metalness = 0; } });
+  root.traverse(o => { if (o.isMesh) { const m = o.material; m.side = THREE.DoubleSide; m.clippingPlanes = [lo, hi]; if (m.map && (m.alphaMap || m.transparent || m.alphaTest > 0 || /leaf|leaves|twig/i.test(m.name))) { m.alphaTest = 0.5; m.transparent = false; } m.roughness = 0.85; m.metalness = 0; } });
   const box = new THREE.Box3().setFromObject(root);
   const H = box.max.y - box.min.y;
   const rad = Math.max(Math.abs(box.min.x), Math.abs(box.max.x), Math.abs(box.min.z), Math.abs(box.max.z));

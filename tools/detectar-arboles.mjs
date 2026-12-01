@@ -130,14 +130,16 @@ const huellasENU = edif.map((r) => r.map(([lo, la]) => toENU(lo, la)));
 const casasCerca = new Map(); for (const r of huellasENU) { const k = Math.floor(r[0][0] / 25) + ',' + Math.floor(r[0][1] / 25); casasCerca.set(k, (casasCerca.get(k) || 0) + 1); }
 const densidadCasas = (e, n) => { let c = 0; for (let a = -1; a <= 1; a++) for (let b2 = -1; b2 <= 1; b2++) c += casasCerca.get(Math.floor(e / 25) + a + ',' + (Math.floor(n / 25) + b2)) || 0; return c; };
 const pick = (tabla) => { let r = rnd(), acc2 = 0; for (const [sp, w] of tabla) { acc2 += w; if (r <= acc2) return sp; } return tabla[tabla.length - 1][0]; };
-const VIA = [['flamboyan', 0.2], ['guayacan', 0.15], ['mango', 0.12], ['oiti', 0.15], ['palma_real', 0.1], ['cocotero', 0.08], ['almendro', 0.1], ['jacaranda_tree', 0.1]];
-const CASAS = [['mango', 0.24], ['oiti', 0.14], ['almendro', 0.12], ['areca', 0.12], ['cocotero', 0.1], ['guayacan', 0.08], ['flamboyan', 0.06], ['tree_small_02', 0.06], ['shrub_02', 0.08]];
-const BOSQUE = [['saman', 0.24], ['mango', 0.2], ['jacaranda_tree', 0.16], ['oiti', 0.12], ['almendro', 0.08], ['island_tree_02', 0.06], ['tree_small_02', 0.06], ['cocotero', 0.04], ['guayacan', 0.04]];
-const PEQ = [['shrub_02', 0.35], ['areca', 0.3], ['tree_small_02', 0.2], ['guayacan', 0.15]];
+// solo especies escaneadas reales (Poly Haven) + palmas modeladas
+const VIA = [['jacaranda_tree', 0.42], ['island_tree_02', 0.14], ['tree_small_02', 0.12], ['palma_real', 0.14], ['cocotero', 0.1], ['searsia_burchellii', 0.08]];
+const CASAS = [['jacaranda_tree', 0.3], ['tree_small_02', 0.16], ['island_tree_02', 0.12], ['areca', 0.14], ['cocotero', 0.12], ['searsia_burchellii', 0.1], ['shrub_02', 0.06]];
+const BOSQUE = [['jacaranda_tree', 0.5], ['island_tree_02', 0.22], ['tree_small_02', 0.14], ['searsia_burchellii', 0.08], ['cocotero', 0.06]];
+const PEQ = [['searsia_burchellii', 0.35], ['areca', 0.25], ['shrub_02', 0.2], ['searsia_lucida', 0.2]];
 let nEsp = {};
+const ARB_FIJO = new Set((LEVJ ? LEVJ.puntos.filter((q) => q[3] === 'ARB') : []).map((p) => p[0].toFixed(2)));
 for (const [e, n, alto] of elegidos) {
   const dv = dVia(e, n), dc = densidadCasas(e, n);
-  const sp = alto < 6 ? pick(PEQ) : dv < 14 ? pick(VIA) : dc > 6 ? pick(CASAS) : pick(BOSQUE);
+  const sp = ARB_FIJO.has(e.toFixed(2)) ? 'jacaranda_tree' : alto < 6 ? pick(PEQ) : dv < 14 ? pick(VIA) : dc > 6 ? pick(CASAS) : pick(BOSQUE);
   nEsp[sp] = (nEsp[sp] || 0) + 1;
   const m = META[sp];
   const objetivo = /palma|cocotero/.test(sp) ? m.height_m * (0.85 + rnd() * 0.3) : /areca|shrub/.test(sp) ? m.height_m * (0.8 + rnd() * 0.4) : Math.max(alto, m.height_m * 0.7);
