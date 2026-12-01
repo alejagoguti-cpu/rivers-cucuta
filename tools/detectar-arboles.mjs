@@ -118,7 +118,7 @@ for (const c of cand) {
   elegidos.push(t);
   const k = kk(i0, j0); if (!hashG.has(k)) hashG.set(k, []); hashG.get(k).push(t);
 }
-for (const p of (LEVJ ? LEVJ.puntos.filter((q) => q[3] === 'ARB') : [])) elegidos.push([p[0], p[1], 11, 6]);
+// en el predio se demuele todo: solo se conservan las palmas del levantamiento
 // especie por porte (trópico: copas anchas y redondas)
 const META = { ...JSON.parse(readFileSync('C:/Users/aleja/Documents/Codex/2026-11-06/co/web/build/impostors/meta.json', 'utf8')), ...JSON.parse(readFileSync('build/impostors/meta.json', 'utf8')) };
 const out = {};
