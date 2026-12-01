@@ -4,13 +4,19 @@
  * Salida: public/secciones/suelo_<capa>.glb en ENU (glTF Y-up: x = Este, y = arriba, z = -Norte),
  * alturas relativas a GEO.height (cota del DTM en el centro del lote).
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import earcut from 'earcut';
 import { Glb } from './glb-writer.mjs';
 import { cargarDTM } from './dtm.mjs';
 
 const T = cargarDTM();
 const H0 = +T.h0(0, 0).toFixed(2);
 const OSM = JSON.parse(readFileSync('build/osm/osm.json', 'utf8'));
+const LEV = existsSync('build/levantamiento.json') ? JSON.parse(readFileSync('build/levantamiento.json', 'utf8')) : null;
+const OFF_LEV = 1.74; // msnm -> elipsoidal
+// casco convexo de los puntos levantados (ahí mandan los andenes/sardineles del levantamiento)
+const casco = (() => { if (!LEV) return []; const P = LEV.puntos.map((p) => [p[0], p[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); const lo = [], up = []; for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } for (const p of [...P].reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); } return lo.slice(0, -1).concat(up.slice(0, -1)); })();
+const enCasco = (e, n) => { let s2 = false; for (let i = 0, j = casco.length - 1; i < casco.length; j = i++) { const [xi, yi] = casco[i], [xj, yj] = casco[j]; if (yi > n !== yj > n && e < ((xj - xi) * (n - yi)) / (yj - yi) + xi) s2 = !s2; } return s2; };
 const LIM = 880; // ámbito modelado (cuadrado ±LIM)
 const dentro = (e, n) => Math.abs(e) <= LIM && Math.abs(n) <= LIM;
 const CODIGO = { Terreno: 0, Vias: 1, Andenes: 2, Separadores: 3, Ciclorrutas: 4, Agua: 5, Puentes: 7 };
@@ -94,7 +100,7 @@ for (const v of OSM.vias) {
       for (const sg of [-1, 1]) {
         const o1 = sg * r, o2 = sg * (r + v.a);
         const m = [(p[i][0] + p[i + 1][0]) / 2 + (nr[i][0] * (o1 + o2)) / 2, (p[i][1] + p[i + 1][1]) / 2 + (nr[i][1] * (o1 + o2)) / 2];
-        if (enCalzada(m, 0.2)) continue;
+        if (enCalzada(m, 0.2) || enCasco(m[0], m[1])) continue;
         const A = at(i, o1, 0.18), B = at(i + 1, o1, 0.18), C = at(i + 1, o2, 0.18), D = at(i, o2, 0.18);
         if (sg < 0) quad('Andenes', A, B, C, D); else quad('Andenes', D, C, B, A);
         // sardinel (cara vertical hacia la calzada)
@@ -103,6 +109,42 @@ for (const v of OSM.vias) {
       }
     }
   }
+}
+
+/* ---------- levantamiento topográfico: andenes, sardineles y separadores reales ---------- */
+if (LEV) {
+  const zl = (z) => z + OFF_LEV - H0;
+  const SR = LEV.lineas.filter((l) => l.capa === '_SRDN');
+  const AN = LEV.lineas.filter((l) => l.capa === '_AND');
+  const proy = (p, l) => { let best = null, bd = 1e9; for (let k = 0; k + 1 < l.p.length; k++) { const a = l.p[k], b = l.p[k + 1]; const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1; const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)); const q = [a[0] + t * dx, a[1] + t * dy, a[2] + t * (b[2] - a[2])]; const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = q; } } return [best, bd]; };
+  let nA = 0;
+  for (const a of AN) {
+    // sardinel pareja: el más cercano en promedio
+    let par = null, pd = 1e9; for (const sr of SR) { const d = a.p.reduce((s3, p) => s3 + proy(p, sr)[1], 0) / a.p.length; if (d < pd) { pd = d; par = sr; } }
+    if (!par || pd > 8) continue;
+    const pr = a.p.map((p) => proy(p, par));
+    for (let k = 0; k + 1 < a.p.length; k++) {
+      const [q0, d0] = pr[k], [q1, d1] = pr[k + 1]; if (d0 > 9 || d1 > 9) continue;
+      const A = [a.p[k][0], a.p[k][1], zl(a.p[k][2]) + 0.02], B = [a.p[k + 1][0], a.p[k + 1][1], zl(a.p[k + 1][2]) + 0.02];
+      const C2 = [q1[0], q1[1], B[2]], D2 = [q0[0], q0[1], A[2]];
+      quad('Andenes', A, B, C2, D2); quad('Andenes', D2, C2, B, A); nA++;
+    }
+  }
+  // cara del sardinel (17 cm) a lo largo de cada línea de sardinel
+  for (const sr of SR) for (let k = 0; k + 1 < sr.p.length; k++) {
+    const a = sr.p[k], b = sr.p[k + 1];
+    const A = [a[0], a[1], zl(a[2]) + 0.02], B = [b[0], b[1], zl(b[2]) + 0.02];
+    quad('Andenes', [A[0], A[1], A[2] - 0.19], [B[0], B[1], B[2] - 0.19], B, A);
+  }
+  // separadores cerrados: prado con borde (se toma el anillo más alto de cada pareja)
+  const cerr = SR.filter((l) => { const a = l.p[0], b = l.p[l.p.length - 1]; return l.cerrada || Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.3; });
+  for (const l of cerr) {
+    const ring = l.p.map(([e, n, z]) => [e, n, zl(z) + 0.03]);
+    const flat = ring.flatMap(([e, n]) => [e, n]);
+    const tris = earcut(flat, [], 2);
+    for (let t = 0; t < tris.length; t += 3) tri('Separadores', ring[tris[t]], ring[tris[t + 1]], ring[tris[t + 2]]);
+  }
+  console.log('levantamiento: tramos de andén', nA, '· sardineles', SR.length, '· separadores', cerr.length);
 }
 
 /* ---------- terreno: rejilla del DTM, 4 m ---------- */

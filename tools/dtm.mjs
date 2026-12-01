@@ -3,8 +3,8 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { MY } from './geo.mjs';
 
-export function cargarDTM() {
-  if (existsSync('build/dtm.json')) return wrap(JSON.parse(readFileSync('build/dtm.json', 'utf8')));
+export function cargarDTM(sinCorreccion = false) {
+  if (existsSync('build/dtm.json')) return wrap(JSON.parse(readFileSync('build/dtm.json', 'utf8')), sinCorreccion);
   const M = JSON.parse(readFileSync('build/medidas.json', 'utf8'));
   const { g0, G, N } = M;
   const dsm = new Float64Array(N * N);
@@ -38,8 +38,11 @@ export function cargarDTM() {
   return wrap(d);
 }
 
-function wrap(d) {
+function wrap(d, sinCorreccion = false) {
   const { N, G, e0, n0, gy, dtm, dsm } = d;
+  // corrección con el levantamiento topográfico (tools/correccion.mjs)
+  const K = !sinCorreccion && existsSync('build/correccion.json') ? JSON.parse(readFileSync('build/correccion.json', 'utf8')) : null;
+  const corr = (e, n) => { if (!K) return 0; const x = (e - K.x0) / K.c, y = (n - K.y0) / K.c; const i = Math.floor(x), j = Math.floor(y); if (i < 0 || j < 0 || i >= K.w - 1 || j >= K.h - 1) return 0; const fx = x - i, fy = y - j, D = K.d, k = j * K.w + i; return (D[k] * (1 - fx) + D[k + 1] * fx) * (1 - fy) + (D[k + K.w] * (1 - fx) + D[k + K.w + 1] * fx) * fy; };
   const bil = (A, e, n) => {
     const x = Math.min(N - 1.001, Math.max(0, (e - e0) / G)), y = Math.min(N - 1.001, Math.max(0, (n - n0) / gy));
     const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
@@ -57,5 +60,5 @@ function wrap(d) {
     return (P[k] * (1 - fx) + P[k + 1] * fx) * (1 - fy) + (P[k + C.n] * (1 - fx) + P[k + C.n + 1] * fx) * fy;
   };
   const esAgua = (e, n) => { if (!C) return false; const i = Math.floor((e - C.x0) / C.cell), j = Math.floor((n - C.y0) / C.cell); return i >= 0 && j >= 0 && i < C.n && j < C.n && C.agua[j * C.n + i] === 1; };
-  return { ...d, h: (e, n) => bil(dtm, e, n) - carve(e, n), h0: (e, n) => bil(dtm, e, n), carve, esAgua, cauce: C, s: (e, n) => bil(dsm, e, n) };
+  return { ...d, h: (e, n) => bil(dtm, e, n) + corr(e, n) - carve(e, n), h0: (e, n) => bil(dtm, e, n) + corr(e, n), corr, carve, esAgua, cauce: C, s: (e, n) => bil(dsm, e, n) };
 }

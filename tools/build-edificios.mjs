@@ -6,7 +6,7 @@
  * Mismo formato que HLF: TEXCOORD_0 muros (vanos, pisos) / cubierta (E, N); COLOR_0 r=aleatorio g=pisos/32 b=tipo a=aleatorio.
  */
 import earcut from 'earcut';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { Glb } from './glb-writer.mjs';
 import { toENU } from './geo.mjs';
 import { cargarDTM } from './dtm.mjs';
@@ -16,6 +16,10 @@ const T = cargarDTM();
 const H0 = +T.h0(0, 0).toFixed(2);
 const HU = JSON.parse(readFileSync('build/huellas.json', 'utf8'));
 const SOMBRA = JSON.parse(readFileSync('build/alturas.json', 'utf8')).h;
+const REEMPLAZA = new Set(existsSync('build/hitos.json') ? JSON.parse(readFileSync('build/hitos.json', 'utf8')).reemplaza : []);
+const prev = existsSync(OUT + 'edificios.json') ? JSON.parse(readFileSync(OUT + 'edificios.json', 'utf8')).edificios : [];
+const HITOS_C = existsSync('build/hitos_c.json') ? JSON.parse(readFileSync('build/hitos_c.json', 'utf8')) : prev.filter((b) => REEMPLAZA.has(b.id)).map((b) => { let x = 0, y = 0; for (const p of b.r) { x += p[0]; y += p[1]; } return [x / b.r.length, y / b.r.length]; });
+if (!existsSync('build/hitos_c.json')) writeFileSync('build/hitos_c.json', JSON.stringify(HITOS_C));
 const LOTE = JSON.parse(readFileSync('build/lote.json', 'utf8')); // [[e,n]...]
 const LIM = 880, TILE = 440;
 const BAY = 3.3, SKIRT = 4;
@@ -35,7 +39,8 @@ HU.forEach((ll, k) => {
   if (area(ring) < 0) ring.reverse();
   let cx = 0, cy = 0; for (const p of ring) { cx += p[0]; cy += p[1]; } cx /= ring.length; cy /= ring.length;
   if (Math.abs(cx) > LIM || Math.abs(cy) > LIM) return;
-  if (pip(cx, cy, LOTE)) { enLote++; return; } // el lote del proyecto queda libre
+  if (pip(cx, cy, LOTE)) { enLote++; return; }
+  if (HITOS_C.some(([x, y]) => Math.hypot(cx - x, cy - y) < 3)) return; // la reemplaza un edificio de detalle // el lote del proyecto queda libre
   // suelo: cota más baja del terreno bajo la huella (el muro baja con faldón hasta ahí)
   const suelo = Math.min(...ring.map(([e, n]) => T.h(e, n)));
   // la malla de Google en Cúcuta es solo terreno: la altura sale de la sombra en la ortofoto

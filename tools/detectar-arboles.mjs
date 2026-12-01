@@ -74,6 +74,7 @@ for (const v of osm.vias) {
 }
 for (const r of osm.agua) if (r.length > 3) fill(r);
 const LOTE = JSON.parse(readFileSync('build/lote.json', 'utf8'));
+const PALMAS = existsSync('build/palmas.json') ? JSON.parse(readFileSync('build/palmas.json', 'utf8')) : [];
 const pip = (x, y, r) => { let s = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) s = !s; } return s; };
 
 // candidatos: follaje (verde dominante) con copa > 2,5 m sobre el DTM
@@ -87,6 +88,7 @@ for (let y = 0; y < info.height; y += STEP) for (let x = 0; x < info.width; x +=
   const [e, n] = px2enu(x, y);
   if (Math.abs(e) > LIM || Math.abs(n) > LIM) continue;
   if (pip(e, n, LOTE)) continue;
+  if (PALMAS.some(([pe, pn]) => Math.hypot(pe - e, pn - n) < 4)) continue; // ahí está la palma real del levantamiento
   // porte por densidad de follaje alrededor (15 m): bosque alto, árbol de calle más bajo
   let v = 0, tt = 0;
   for (let oy = -24; oy <= 24; oy += 6) for (let ox = -24; ox <= 24; ox += 6) {
