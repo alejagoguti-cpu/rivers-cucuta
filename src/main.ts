@@ -121,18 +121,23 @@ scene.postProcessStages.add(grade);
 const glInfo = (() => { try { const gl = (scene as unknown as { context: { _gl: WebGL2RenderingContext } }).context._gl; const e = gl.getExtension("WEBGL_debug_renderer_info"); return e ? String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : ""; } catch { return ""; } })();
 const integrated = /Intel|UHD|Iris|Mali|Adreno|Apple GPU|SwiftShader/i.test(glInfo) && !/Arc/i.test(glInfo);
 let site: Site | null = null;
-let quality = integrated || matchMedia("(pointer: coarse)").matches ? 0.5 : 1;
+/** celular o tableta: perfil liviano (resolución acotada, sin AO, sombras 1024, menos tráfico) */
+const movil = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
+(window as unknown as { __MOVIL__?: boolean }).__MOVIL__ = movil;
+let quality = movil ? 0.25 : integrated ? 0.5 : 1;
 function applyQuality(): void {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   // nunca por debajo de la resolución nativa de la pantalla (si no, se ve pixeleado)
-  viewer.resolutionScale = dpr; // siempre HD: al bajar calidad se recortan sombras/AO, nunca la resolución
+  // escritorio: resolución nativa; celular: máx. 1,5x (las pantallas 3x matan la GPU sin ganar nitidez visible)
+  viewer.resolutionScale = movil ? Math.min(dpr, 1.5) : dpr;
   sm.size = quality >= 1 ? 4096 : quality >= 0.5 ? 2048 : 1024;
   sm.softShadows = quality >= 0.5;
   ao.enabled = quality >= 1;
   bloom.enabled = quality >= 0.5;
   scene.msaaSamples = quality >= 0.5 ? 4 : 2; // bordes y hojas sin escalones
   viewer.shadows = quality >= 0.5;
-  if (site?.tileset) site.tileset.maximumScreenSpaceError = quality >= 1 ? 8 : quality >= 0.5 ? 12 : 20;
+  if (site?.tileset) site.tileset.maximumScreenSpaceError = quality >= 1 ? 8 : quality >= 0.5 ? 12 : 24;
+  scene.globe.maximumScreenSpaceError = quality >= 0.5 ? 2 : 4;
 }
 applyQuality();
 
@@ -434,7 +439,7 @@ async function boot(): Promise<void> {
   progress('Cargando la ciudad y la vegetación...', 0.7);
   await site.done;
   progress('Cargando tráfico...', 0.85);
-  trafico = await createTrafico(viewer, site.matrix);
+  trafico = await createTrafico(viewer, site.matrix, movil ? 30 : 90);
   if (trafico) await trafico.ready;
   (window as unknown as { __ALL__?: boolean }).__ALL__ = true;
   progress('Renderizando...', 0.94);

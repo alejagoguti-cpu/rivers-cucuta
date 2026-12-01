@@ -64,6 +64,8 @@ export interface Site {
   buildingAt(world: Cesium.Cartesian3): Building | null;
 }
 
+const MOVIL = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
+
 const TREE_LABEL: Record<string, string> = {
   mango: 'Mango', oiti: 'Oití', flamboyan: 'Flamboyán', guayacan: 'Guayacán amarillo', almendro: 'Almendro',
   saman: 'Samán', cocotero: 'Cocotero', areca: 'Palma areca', palma_real: 'Palma real', jacaranda_tree: 'Acacia',
@@ -141,8 +143,8 @@ export async function loadSite(
       dynamicScreenSpaceErrorFactor: 4,
       showCreditsOnScreen: true,
       cullWithChildrenBounds: true,
-      cacheBytes: 384 * 1024 * 1024,
-      maximumCacheOverflowBytes: 256 * 1024 * 1024,
+      cacheBytes: (MOVIL ? 128 : 384) * 1024 * 1024,
+      maximumCacheOverflowBytes: (MOVIL ? 64 : 256) * 1024 * 1024,
     });
     // la ciudad de Google se recorta donde va el modelo del proyecto
     tileset.clippingPolygons = new Cesium.ClippingPolygonCollection({ polygons: clipPolygons() });
@@ -262,8 +264,9 @@ export async function loadSite(
       await Promise.all(workers);
       // textura potencia de dos
       const out = document.createElement('canvas');
-      out.width = out.height = 4096;
-      out.getContext('2d')!.drawImage(canvas, 0, 0, 4096, 4096);
+      const TA = MOVIL ? 2048 : 4096;
+      out.width = out.height = TA;
+      out.getContext('2d')!.drawImage(canvas, 0, 0, TA, TA);
       const blob = await new Promise<Blob | null>((r) => out.toBlob(r, 'image/jpeg', 0.92));
       if (!blob) return;
       const url = URL.createObjectURL(blob);

@@ -547,3 +547,23 @@ html, body {
   box-shadow: 0 0 6px rgba(0, 0, 0, 0.6);
   transform: translate(-50%, 50%);
 }
+
+/* ---------- celular: una sola fila deslizable, filtro compacto arriba, sin herramientas de luz ---------- */
+@media (max-width: 720px) {
+  .dock {
+    left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom));
+    flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; -webkit-overflow-scrolling: touch;
+    border-radius: 999px; padding: 5px; gap: 2px;
+  }
+  .dock .group { flex: 0 0 auto; }
+  .dock .sep { flex: 0 0 1px; margin: 0 2px; }
+  .dock button { padding: 9px 12px; font-size: 12px; min-height: 20px; }
+  .tiempo { top: 74px !important; bottom: auto !important; right: 10px !important; left: auto !important; transform: none !important;
+    padding: 4px 6px !important; gap: 4px !important; flex-wrap: nowrap !important; }
+  .tiempo .lbl { display: none; }
+  .tiempo select { font-size: 11px; padding: 4px 6px; }
+  .look-toggle, .look-panel { display: none !important; }
+  .brand { top: max(10px, env(safe-area-inset-top)); left: 10px; right: auto; max-width: calc(100vw - 20px); }
+  .card { bottom: 70px; }
+  .chip { top: auto; bottom: 70px; max-width: calc(100vw - 24px); font-size: 11px; }
+}

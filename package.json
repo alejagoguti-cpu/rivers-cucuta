@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build && node tools/copy-cesium.mjs",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "optimizar": "node tools/optimizar.mjs"
   },
   "keywords": [],
   "author": "",
