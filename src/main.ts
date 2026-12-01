@@ -436,14 +436,22 @@ async function boot(): Promise<void> {
   dibujarLote();
   cam.flyTo({ pivot: placeWorld('lote'), heading: VIEWS.general.heading, pitch: VIEWS.general.pitch, range: VIEWS.general.range }, 0);
   site.startBackground();
-  progress('Cargando la ciudad y la vegetación...', 0.7);
-  await site.done;
-  progress('Cargando tráfico...', 0.85);
-  trafico = await createTrafico(viewer, site.matrix, movil ? 30 : 90);
-  if (trafico) await trafico.ready;
+  // celular: se entra con el entorno cercano; la ciudad, la vegetación lejana y el tráfico siguen por detrás
+  const resto = (async () => {
+    await site!.done;
+    trafico = await createTrafico(viewer, site!.matrix, movil ? 30 : 90);
+    if (trafico) await trafico.ready;
+  })();
+  if (!movil) {
+    progress('Cargando la ciudad y la vegetación...', 0.7);
+    await resto;
+  } else {
+    progress('Cargando la foto aérea...', 0.8);
+    await Promise.race([site.aerial, new Promise((r) => setTimeout(r, 20000))]);
+  }
   (window as unknown as { __ALL__?: boolean }).__ALL__ = true;
   progress('Renderizando...', 0.94);
-  await waitForSceneReady(12000);
+  await waitForSceneReady(movil ? 4000 : 12000);
   progress('Listo', 1);
   const entrar = $<HTMLButtonElement>('btnEntrar');
   if (entrar && !new URLSearchParams(location.search).has('directo')) {

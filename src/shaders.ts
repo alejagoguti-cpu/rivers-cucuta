@@ -339,6 +339,8 @@ export function treeShader(atlasUrl: string, frame: number, topFrame: number): C
       uHazeStart: { type: Cesium.UniformType.FLOAT, value: 1200.0 },
       uTime: { type: Cesium.UniformType.FLOAT, value: 0 },
       uFrame: { type: Cesium.UniformType.FLOAT, value: frame },
+      /** distancia máxima de dibujo (m): en celular los árboles lejanos se colapsan y no gastan GPU */
+      uMaxDist: { type: Cesium.UniformType.FLOAT, value: 3000 },
       uTop: { type: Cesium.UniformType.FLOAT, value: topFrame },
       uAtlas: {
         type: Cesium.UniformType.SAMPLER_2D,
@@ -363,10 +365,11 @@ export function treeShader(atlasUrl: string, frame: number, topFrame: number): C
         vec2 corner = vsInput.attributes.texCoord_0;
         vec2 sc = vsInput.attributes.texCoord_1;
         vec4 col = vsInput.attributes.color_0;
-        float W = uFrame * sc.x;
-        float H = uFrame * sc.y;
-        vec3 C = base + vec3(0.0, 0.5 * H, 0.0);
         vec3 cam = (czm_inverseModelView * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        float visible = 1.0 - step(uMaxDist, length(cam - base));
+        float W = uFrame * sc.x * visible;
+        float H = uFrame * sc.y * visible;
+        vec3 C = base + vec3(0.0, 0.5 * H, 0.0);
         vec3 toCam = normalize(cam - C);
         vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), toCam) + vec3(1.0e-4, 0.0, 0.0));
         vec3 up = cross(toCam, right);

@@ -50,6 +50,8 @@ export interface Site {
   sections: { total: number; loaded: number; failed: string[] };
   /** resuelve cuando termina la carga de todas las secciones */
   done: Promise<void>;
+  /** resuelve cuando la foto aérea del sector ya está en el terreno y las cubiertas */
+  aerial: Promise<void>;
   setNight(night: number): void;
   setTarde(tarde: number): void;
   setTime(t: number): void;
@@ -222,7 +224,7 @@ export async function loadSite(
   const aerial = (async () => {
     try {
       const provider = await Cesium.IonImageryProvider.fromAssetId(ASSETS.imageryAssetId);
-      const LEVEL = 18;
+      const LEVEL = MOVIL ? 17 : 18;
       const ts = provider.tilingScheme;
       const carto = (e: number, n: number) => Cesium.Cartographic.fromCartesian(enuToWorld(e, n, 0, matrix));
       const a = ts.positionToTileXY(carto(-1010, 930), LEVEL); // noroeste
@@ -322,6 +324,7 @@ export async function loadSite(
       if (s.kind === 'arbol3d') model.customShader = arbol3dShader; else if (s.kind === 'suelo') model.customShader = gShader; else if (s.kind === 'arboles') {
         const sh = treeShader(base + s.atlas!, s.marco!, s.marcoSup!);
         sh.setUniform('uNight', night);
+        sh.setUniform('uMaxDist', MOVIL ? 450 : 3000);
         sh.setUniform('uTarde', tarde);
         sh.setUniform('uSkyFill', skyFill);
         sh.setUniform('uHazeAmount', hazeAmount);
@@ -376,6 +379,7 @@ export async function loadSite(
 
   return {
     startBackground: () => abrirFondo(),
+    aerial,
     matrix,
     inverse,
     tileset,
