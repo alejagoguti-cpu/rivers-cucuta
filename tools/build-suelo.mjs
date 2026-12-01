@@ -9,13 +9,14 @@ import { Glb } from './glb-writer.mjs';
 import { cargarDTM } from './dtm.mjs';
 
 const T = cargarDTM();
-const H0 = +T.h(0, 0).toFixed(2);
+const H0 = +T.h0(0, 0).toFixed(2);
 const OSM = JSON.parse(readFileSync('build/osm/osm.json', 'utf8'));
 const LIM = 880; // ámbito modelado (cuadrado ±LIM)
 const dentro = (e, n) => Math.abs(e) <= LIM && Math.abs(n) <= LIM;
 const CODIGO = { Terreno: 0, Vias: 1, Andenes: 2, Separadores: 3, Ciclorrutas: 4, Agua: 5, Puentes: 7 };
 const acc = Object.fromEntries(Object.keys(CODIGO).map((c) => [c, { P: [], I: [], n: 0 }]));
 const hz = (e, n) => T.h(e, n) - H0;
+const hz0 = (e, n) => T.h0(e, n) - H0; // sin excavar (estribos de puentes)
 
 const tri = (capa, a, b, c) => {
   const A = acc[capa];
@@ -68,7 +69,7 @@ for (const v of OSM.vias) {
   nv++;
   // rasante: sobre el terreno; en puentes, recta entre estribos (+ tablero)
   let L = 0; const s = [0]; for (let i = 1; i < p.length; i++) s.push((L += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])));
-  const zA = hz(...p[0]), zB = hz(...p[p.length - 1]);
+  const zA = hz0(...p[0]), zB = hz0(...p[p.length - 1]);
   const z = (i) => (v.br ? zA + ((zB - zA) * s[i]) / (L || 1) + PUENTE_ALTO * Math.sin((Math.PI * s[i]) / (L || 1)) * 0 : hz(...p[i]));
   const peat = v.t === 'footway' || v.t === 'path' || v.t === 'steps' || v.t === 'pedestrian';
   const capa = v.br ? 'Puentes' : v.t === 'cycleway' ? 'Ciclorrutas' : peat ? 'Andenes' : 'Vias';
@@ -105,7 +106,7 @@ for (const v of OSM.vias) {
 }
 
 /* ---------- terreno: rejilla del DTM, 4 m ---------- */
-const GT = 5, NT = Math.round((2 * LIM) / GT);
+const GT = 4, NT = Math.round((2 * LIM) / GT);
 {
   const A = acc.Terreno;
   for (let j = 0; j <= NT; j++) for (let i = 0; i <= NT; i++) { const e = -LIM + i * GT, n = -LIM + j * GT; A.P.push(e, hz(e, n) - 0.02, -n); }
@@ -116,17 +117,26 @@ const GT = 5, NT = Math.round((2 * LIM) / GT);
   A.n = (NT + 1) * (NT + 1);
 }
 
-/* ---------- agua del río (polígonos OSM rasterizados a 2 m sobre el DTM) ---------- */
-const pip = (x, y, r) => { let s = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) s = !s; } return s; };
-const GA = 2;
-for (const r of OSM.agua) {
-  if (r.length < 4) continue;
-  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  x0 = Math.max(x0, -LIM); x1 = Math.min(x1, LIM); y0 = Math.max(y0, -LIM); y1 = Math.min(y1, LIM);
-  for (let x = Math.floor(x0 / GA) * GA; x < x1; x += GA) for (let y = Math.floor(y0 / GA) * GA; y < y1; y += GA) {
-    if (!pip(x + GA / 2, y + GA / 2, r)) continue;
-    const c = (e, n) => [e, n, hz(e, n) + 0.06];
-    quad('Agua', c(x, y), c(x + GA, y), c(x + GA, y + GA), c(x, y + GA));
+/* ---------- agua del río: malla continua sobre el lecho; la orilla la recorta el shader
+   con la máscara de agua suavizada (canal verde del color), así el borde es curvo y no en escalera ---------- */
+const MASK = [];
+if (T.cauce) {
+  const C = T.cauce, n = C.n;
+  let m = Float32Array.from(C.agua);
+  for (let it = 0; it < 3; it++) { const o = new Float32Array(n * n); for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { let t = 0; for (let b2 = -1; b2 <= 1; b2++) for (let a2 = -1; a2 <= 1; a2++) t += m[(j + b2) * n + i + a2]; o[j * n + i] = t / 9; } m = o; }
+  const lechoV = (i, j) => C.prof[j * n + i] > 0.05;
+  const A = acc.Agua, idx = new Int32Array((n + 1) * (n + 1)).fill(-1);
+  const vtx = (i, j) => {
+    const k = j * (n + 1) + i; if (idx[k] >= 0) return idx[k];
+    const e = C.x0 + i * C.cell, nn = C.y0 + j * C.cell;
+    const ii = Math.min(n - 1, i), jj = Math.min(n - 1, j);
+    A.P.push(e, hz(e, nn) + 0.4, -nn); MASK.push(Math.round(Math.min(1, m[jj * n + ii] * 1.25) * 255));
+    return (idx[k] = A.n++);
+  };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    if (!lechoV(i, j) || m[j * n + i] < 0.08) continue;
+    const a1 = vtx(i, j), b1 = vtx(i + 1, j), c1 = vtx(i + 1, j + 1), d1 = vtx(i, j + 1);
+    A.I.push(a1, b1, c1, a1, c1, d1);
   }
 }
 
@@ -148,7 +158,7 @@ for (const capa of Object.keys(CODIGO)) {
   for (let q = 0; q < N.length; q += 3) { const l = Math.hypot(N[q], N[q + 1], N[q + 2]) || 1; N[q] /= l; N[q + 1] /= l; N[q + 2] /= l; }
   const g = new Glb();
   g.j.materials.push({ name: capa, doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 0.9 } });
-  g.j.meshes.push({ name: capa, primitives: [{ attributes: { POSITION: g.acc(P, 'VEC3', { target: 34962, minmax: true }), NORMAL: g.acc(N, 'VEC3', { target: 34962 }), COLOR_0: g.acc(new Uint8Array(a.n * 4).map((_, i) => (i % 4 === 0 ? CODIGO[capa] * 32 : 255)), 'VEC4', { target: 34962, normalized: true }) }, indices: g.acc(new Uint32Array(a.I), 'SCALAR', { target: 34963 }), material: 0 }] });
+  g.j.meshes.push({ name: capa, primitives: [{ attributes: { POSITION: g.acc(P, 'VEC3', { target: 34962, minmax: true }), NORMAL: g.acc(N, 'VEC3', { target: 34962 }), COLOR_0: g.acc(new Uint8Array(a.n * 4).map((_, i) => (i % 4 === 0 ? CODIGO[capa] * 32 : i % 4 === 1 && capa === 'Agua' ? MASK[i >> 2] : 255)), 'VEC4', { target: 34962, normalized: true }) }, indices: g.acc(new Uint32Array(a.I), 'SCALAR', { target: 34963 }), material: 0 }] });
   g.j.nodes.push({ name: 'Suelo_' + capa, mesh: 0 });
   g.j.scenes[0].nodes.push(0);
   const file = `suelo_${capa}.glb`;

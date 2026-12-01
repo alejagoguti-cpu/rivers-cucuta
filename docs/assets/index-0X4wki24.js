@@ -534,10 +534,13 @@ var ho=Object.defineProperty;var mo=(e,t,a)=>t in e?ho(e,t,{enumerable:!0,config
           col = vec3(0.115, 0.20, 0.07) * detalle(uPrado, p / 3.0) * (0.80 + 0.30 * big);
         } else if (capa < 4.5) {      // ciclorruta
           col = vec3(0.30, 0.10, 0.08) * detalle(uCiclo, p / 4.0) * (0.92 + 0.16 * big);
-        } else if (capa < 5.5) {      // agua del canal
-          col = mix(vec3(0.10, 0.15, 0.15), vec3(0.15, 0.20, 0.19), gn(p * 0.4));
-          rough = 0.08;
-          spec = vec3(0.35);
+        } else if (capa < 5.5) {      // agua del río: orilla curva por la máscara suavizada
+          if (fsInput.attributes.color_0.g < 0.5) discard;
+          float orilla = smoothstep(0.5, 0.75, fsInput.attributes.color_0.g);
+          vec3 turbia = mix(vec3(0.20, 0.22, 0.18), vec3(0.27, 0.28, 0.22), gn(p * 0.25));
+          col = mix(foto * 0.9, turbia, 0.55 + 0.25 * orilla);
+          rough = 0.06;
+          spec = vec3(0.30);
         } else {                      // canal y puentes: concreto
           col = mix(vec3(0.42, 0.41, 0.39), vec3(0.50, 0.49, 0.47), big);
         }

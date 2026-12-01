@@ -13,7 +13,7 @@ import { cargarDTM } from './dtm.mjs';
 
 const OUT = 'public/secciones/';
 const T = cargarDTM();
-const H0 = +T.h(0, 0).toFixed(2);
+const H0 = +T.h0(0, 0).toFixed(2);
 const HU = JSON.parse(readFileSync('build/huellas.json', 'utf8'));
 const SOMBRA = JSON.parse(readFileSync('build/alturas.json', 'utf8')).h;
 const LOTE = JSON.parse(readFileSync('build/lote.json', 'utf8')); // [[e,n]...]

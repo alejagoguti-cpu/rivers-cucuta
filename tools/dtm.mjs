@@ -46,5 +46,16 @@ function wrap(d) {
     const a = A[j * N + i], b = A[j * N + i + 1], c = A[(j + 1) * N + i], dd = A[(j + 1) * N + i + 1];
     return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + dd * fx) * fy;
   };
-  return { ...d, h: (e, n) => bil(dtm, e, n), s: (e, n) => bil(dsm, e, n) };
+  // cauce del río (tools/cauce.mjs): se resta a la cota del terreno
+  let C = null;
+  if (existsSync('build/cauce.json')) C = JSON.parse(readFileSync('build/cauce.json', 'utf8'));
+  const carve = (e, n) => {
+    if (!C) return 0;
+    const x = (e - C.x0) / C.cell - 0.5, y = (n - C.y0) / C.cell - 0.5;
+    const i = Math.floor(x), j = Math.floor(y); if (i < 0 || j < 0 || i >= C.n - 1 || j >= C.n - 1) return 0;
+    const fx = x - i, fy = y - j, P = C.prof, k = j * C.n + i;
+    return (P[k] * (1 - fx) + P[k + 1] * fx) * (1 - fy) + (P[k + C.n] * (1 - fx) + P[k + C.n + 1] * fx) * fy;
+  };
+  const esAgua = (e, n) => { if (!C) return false; const i = Math.floor((e - C.x0) / C.cell), j = Math.floor((n - C.y0) / C.cell); return i >= 0 && j >= 0 && i < C.n && j < C.n && C.agua[j * C.n + i] === 1; };
+  return { ...d, h: (e, n) => bil(dtm, e, n) - carve(e, n), h0: (e, n) => bil(dtm, e, n), carve, esAgua, cauce: C, s: (e, n) => bil(dsm, e, n) };
 }

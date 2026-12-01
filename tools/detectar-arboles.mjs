@@ -38,7 +38,7 @@ if (!existsSync(ORTO)) {
 }
 if (process.argv[2] === 'orto') process.exit(0);
 const T = cargarDTM();
-const H0 = +T.h(0, 0).toFixed(2);
+const H0 = +T.h0(0, 0).toFixed(2);
 const { data, info } = await sharp(ORTO, { limitInputPixels: false }).removeAlpha().blur(1.2).raw().toBuffer({ resolveWithObject: true });
 // px -> ENU
 const px2enu = (px, py) => {
