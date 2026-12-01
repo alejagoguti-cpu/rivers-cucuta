@@ -150,7 +150,8 @@ const norm = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypo
 /* =====================================================================
    KIA MOTORS: vitrina de vidrio de 6,2 m + franja roja con aviso
    ===================================================================== */
-{
+// reemplazado por el modelo de Revit de la usuaria (tools/build-kia-revit.mjs)
+if (false) {
   const R = [[12.51, 82.45], [-21.6, 106.2], [-45.97, 71.23], [-11.87, 47.47]];
   const z0 = zSuelo(R) + 0.15, HV = 6.2, HF = 2.6, Ht = HV + HF;
   // piso de exhibición (porcelanato) y losa de cubierta
