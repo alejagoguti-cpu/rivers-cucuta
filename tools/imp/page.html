@@ -1,0 +1,46 @@
+<!DOCTYPE html><html><body style="margin:0;background:transparent">
+<script type="importmap">{"imports":{"three":"/nm/three/build/three.module.js","three/addons/":"/nm/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const R = 1024;
+const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true});
+renderer.setSize(R, R); renderer.setPixelRatio(1);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+renderer.setClearColor(0x000000, 0); renderer.localClippingEnabled = true;
+document.body.appendChild(renderer.domElement);
+window.renderSpecies = async (sp) => {
+  const gltf = await new GLTFLoader().loadAsync(`/build/trees_rc/${sp}.glb`);
+  const root = gltf.scene; root.updateMatrixWorld(true);
+  const lo = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e5), hi = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e5);
+  root.traverse(o => { if (o.isMesh) { const m = o.material; m.side = THREE.DoubleSide; m.clippingPlanes = [lo, hi]; if (m.map) { m.alphaTest = 0.5; m.transparent = false; } m.roughness = 0.85; m.metalness = 0; } });
+  const box = new THREE.Box3().setFromObject(root);
+  const H = box.max.y - box.min.y;
+  const rad = Math.max(Math.abs(box.min.x), Math.abs(box.max.x), Math.abs(box.min.z), Math.abs(box.max.z));
+  const pivot = new THREE.Group(); root.position.set(0, -box.min.y, 0); pivot.add(root);
+  const scene = new THREE.Scene(); scene.add(pivot);
+  scene.add(new THREE.HemisphereLight(0xe4eeff, 0x6b5f4a, 1.7));
+  const sun = new THREE.DirectionalLight(0xfff3df, 2.6); scene.add(sun); scene.add(sun.target);
+  const S = Math.max(H, 2 * rad) * 1.04, T = 2 * rad * 1.06;
+  const out = {};
+  const shot = (cam) => { renderer.render(scene, cam); return renderer.domElement.toDataURL('image/png'); };
+  for (const [k, ang] of [['side', 0], ['side45', Math.PI / 4], ['side2', Math.PI / 2], ['side135', 3 * Math.PI / 4]]) {
+    pivot.rotation.y = ang;
+    const c = new THREE.OrthographicCamera(-S / 2, S / 2, S, 0, -1000, 1000);
+    c.position.set(0, 0, 100); c.lookAt(0, 0, 0); c.updateProjectionMatrix();
+    sun.position.set(-H, 2 * H, 1.3 * H);
+    out[k] = shot(c);
+  }
+  pivot.rotation.y = 0;
+  const ct = new THREE.OrthographicCamera(-T / 2, T / 2, T / 2, -T / 2, -1000, 1000);
+  ct.position.set(0, H + 50, 0); ct.up.set(0, 0, -1); ct.lookAt(0, 0, 0); ct.updateProjectionMatrix();
+  sun.position.set(-H, 3 * H, H);
+  out.top = shot(ct);
+  const SL = [[0.35, 0.55], [0.55, 0.70], [0.70, 0.85], [0.85, 1.0]];
+  SL.forEach(([a, b], i) => { lo.constant = -a * H; hi.constant = b * H + (b >= 1 ? 1 : 0); out['slice' + i] = shot(ct); });
+  out.meta = {height_m: +H.toFixed(3), half_width_m: +(S / 2).toFixed(3), frame_size_m: +S.toFixed(3), top_frame_size_m: +T.toFixed(3), canopy_radius_m: +rad.toFixed(3), trunk_x: 0, trunk_z: 0, slices: SL.map(([a, b]) => [+(a * H).toFixed(3), +(b * H).toFixed(3)])};
+  return out;
+};
+window.ready = true;
+</script></body></html>

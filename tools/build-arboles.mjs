@@ -20,8 +20,10 @@ let enZonaReal = 0;
 const IMP = 'C:/Users/aleja/Documents/Codex/2026-11-06/co/web/build/impostors/';
 const UE = 'build/ue/';
 const OUT = 'public/secciones/';
-const META = JSON.parse(readFileSync(IMP + 'meta.json', 'utf8'));
-const SPECIES = ['island_tree_01', 'island_tree_02', 'island_tree_03', 'jacaranda_tree', 'tree_small_02', 'fir_sapling_medium', 'shrub_02'];
+const IMP_RC = 'build/impostors/';
+const META = { ...JSON.parse(readFileSync(IMP + 'meta.json', 'utf8')), ...(existsSync(IMP_RC + 'meta.json') ? JSON.parse(readFileSync(IMP_RC + 'meta.json', 'utf8')) : {}) };
+const dirDe = (k) => (existsSync(IMP_RC + k) ? IMP_RC : IMP);
+const SPECIES = ['mango', 'oiti', 'flamboyan', 'guayacan', 'almendro', 'saman', 'cocotero', 'areca', 'palma_real', 'jacaranda_tree', 'tree_small_02', 'shrub_02', 'island_tree_02'];
 const SIDES = ['side', 'side45', 'side2', 'side135'];
 const SLICES = ['slice0', 'slice1', 'slice2', 'slice3'];
 
@@ -78,8 +80,8 @@ for (const k of SPECIES) {
   const cs = small ? 512 : 1024;
 
   const layers = [];
-  for (let i = 0; i < 4; i++) layers.push({ input: await bleed(`${IMP}${k}/${SIDES[i]}.png`, cs), left: i * cs, top: 0 });
-  layers.push({ input: await bleed(`${IMP}${k}/top.png`, cs), left: 0, top: cs });
+  for (let i = 0; i < 4; i++) layers.push({ input: await bleed(`${dirDe(k)}${k}/${SIDES[i]}.png`, cs), left: i * cs, top: 0 });
+  layers.push({ input: await bleed(`${dirDe(k)}${k}/top.png`, cs), left: 0, top: cs });
   const atlas = await sharp({ create: { width: 4 * cs, height: 2 * cs, channels: 4, background: { r: 70, g: 92, b: 48, alpha: 0 } } })
     .composite(layers).webp({ quality: 88, alphaQuality: 94, effort: 5 }).toBuffer();
   writeFileSync(`${OUT}arboles_${k}.webp`, atlas);

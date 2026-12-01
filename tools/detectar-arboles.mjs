@@ -120,18 +120,33 @@ for (const c of cand) {
 }
 for (const p of (LEVJ ? LEVJ.puntos.filter((q) => q[3] === 'ARB') : [])) elegidos.push([p[0], p[1], 11, 6]);
 // especie por porte (trópico: copas anchas y redondas)
-const META = JSON.parse(readFileSync('C:/Users/aleja/Documents/Codex/2026-11-06/co/web/build/impostors/meta.json', 'utf8'));
+const META = { ...JSON.parse(readFileSync('C:/Users/aleja/Documents/Codex/2026-11-06/co/web/build/impostors/meta.json', 'utf8')), ...JSON.parse(readFileSync('build/impostors/meta.json', 'utf8')) };
 const out = {};
 const rnd = ((s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296))(4242);
+// especie según el contexto (especies urbanas de Cúcuta): vías principales, conjuntos residenciales, río/bosque
+const vprin = osm.vias.filter((v) => /primary|secondary|tertiary/.test(v.t));
+const dVia = (e, n) => { let m = 1e9; for (const v of vprin) for (let k = 0; k + 1 < v.pts.length; k++) { const [p, q] = [v.pts[k], v.pts[k + 1]]; if (Math.abs(p[0] - e) > 60 && Math.abs(q[0] - e) > 60) continue; const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy || 1; const t = Math.max(0, Math.min(1, ((e - p[0]) * dx + (n - p[1]) * dy) / L2)); m = Math.min(m, Math.hypot(e - p[0] - t * dx, n - p[1] - t * dy)); } return m; };
+const huellasENU = edif.map((r) => r.map(([lo, la]) => toENU(lo, la)));
+const casasCerca = new Map(); for (const r of huellasENU) { const k = Math.floor(r[0][0] / 25) + ',' + Math.floor(r[0][1] / 25); casasCerca.set(k, (casasCerca.get(k) || 0) + 1); }
+const densidadCasas = (e, n) => { let c = 0; for (let a = -1; a <= 1; a++) for (let b2 = -1; b2 <= 1; b2++) c += casasCerca.get(Math.floor(e / 25) + a + ',' + (Math.floor(n / 25) + b2)) || 0; return c; };
+const pick = (tabla) => { let r = rnd(), acc2 = 0; for (const [sp, w] of tabla) { acc2 += w; if (r <= acc2) return sp; } return tabla[tabla.length - 1][0]; };
+const VIA = [['flamboyan', 0.2], ['guayacan', 0.15], ['mango', 0.12], ['oiti', 0.15], ['palma_real', 0.1], ['cocotero', 0.08], ['almendro', 0.1], ['jacaranda_tree', 0.1]];
+const CASAS = [['mango', 0.24], ['oiti', 0.14], ['almendro', 0.12], ['areca', 0.12], ['cocotero', 0.1], ['guayacan', 0.08], ['flamboyan', 0.06], ['tree_small_02', 0.06], ['shrub_02', 0.08]];
+const BOSQUE = [['saman', 0.24], ['mango', 0.2], ['jacaranda_tree', 0.16], ['oiti', 0.12], ['almendro', 0.08], ['island_tree_02', 0.06], ['tree_small_02', 0.06], ['cocotero', 0.04], ['guayacan', 0.04]];
+const PEQ = [['shrub_02', 0.35], ['areca', 0.3], ['tree_small_02', 0.2], ['guayacan', 0.15]];
+let nEsp = {};
 for (const [e, n, alto] of elegidos) {
-  const r = rnd();
-  const sp = alto > 13 ? (r < 0.55 ? 'jacaranda_tree' : 'island_tree_01') : alto > 8 ? (r < 0.45 ? 'island_tree_01' : r < 0.8 ? 'island_tree_02' : 'jacaranda_tree') : alto > 4.5 ? (r < 0.5 ? 'island_tree_03' : 'island_tree_02') : (r < 0.6 ? 'tree_small_02' : 'shrub_02');
+  const dv = dVia(e, n), dc = densidadCasas(e, n);
+  const sp = alto < 6 ? pick(PEQ) : dv < 14 ? pick(VIA) : dc > 6 ? pick(CASAS) : pick(BOSQUE);
+  nEsp[sp] = (nEsp[sp] || 0) + 1;
   const m = META[sp];
-  const sz = Math.max(0.6, alto / m.height_m) * (0.92 + rnd() * 0.16);
-  const sx = sz * (0.85 + rnd() * 0.3);
+  const objetivo = /palma|cocotero/.test(sp) ? m.height_m * (0.85 + rnd() * 0.3) : /areca|shrub/.test(sp) ? m.height_m * (0.8 + rnd() * 0.4) : Math.max(alto, m.height_m * 0.7);
+  const sz = (objetivo / m.height_m) * (0.92 + rnd() * 0.16);
+  const sx = sz * (0.88 + rnd() * 0.24);
   const u = T.h(e, n) - H0 - 0.1;
   (out[sp] ??= []).push(+(e * 100).toFixed(1), +(-n * 100).toFixed(1), +(u * 100).toFixed(1), +(rnd() * 360).toFixed(1), +sx.toFixed(4), +sz.toFixed(4));
 }
+console.log('especies', JSON.stringify(nEsp));
 mkdirSync('build/ue', { recursive: true });
 for (const [sp, inst] of Object.entries(out)) {
   writeFileSync(`build/ue/Arboles_${sp}.json`, JSON.stringify({ actor: 'Arboles_' + sp, n: inst.length / 6, inst }));

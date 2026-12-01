@@ -65,13 +65,9 @@ export interface Site {
 }
 
 const TREE_LABEL: Record<string, string> = {
-  island_tree_01: 'Arbolado · copa media',
-  island_tree_02: 'Arbolado · copa ancha',
-  island_tree_03: 'Arbolado · copa baja',
-  jacaranda_tree: 'Arbolado · gran porte',
-  tree_small_02: 'Arbolado · joven',
-  fir_sapling_medium: 'Coníferas',
-  shrub_02: 'Arbustos',
+  mango: 'Mango', oiti: 'Oití', flamboyan: 'Flamboyán', guayacan: 'Guayacán amarillo', almendro: 'Almendro',
+  saman: 'Samán', cocotero: 'Cocotero', areca: 'Palma areca', palma_real: 'Palma real', jacaranda_tree: 'Acacia',
+  tree_small_02: 'Arbolado joven', shrub_02: 'Arbustos', island_tree_02: 'Arbolado nativo',
 };
 
 function pointInRing(x: number, y: number, r: [number, number][]): boolean {
