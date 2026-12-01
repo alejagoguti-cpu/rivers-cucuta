@@ -149,6 +149,11 @@ for (const [e, n, alto] of elegidos) {
   (out[sp] ??= []).push(+(e * 100).toFixed(1), +(-n * 100).toFixed(1), +(u * 100).toFixed(1), +(rnd() * 360).toFixed(1), +sx.toFixed(4), +sz.toFixed(4));
 }
 console.log('especies', JSON.stringify(nEsp));
+// palmas del levantamiento (posición exacta), con el modelo realista de palma real
+if (LEVJ) for (const [e, n, z, ds] of LEVJ.puntos) if (ds === 'PAL') {
+  const m = META.palma_real; const sz = (10.5 + rnd() * 2) / m.height_m;
+  (out.palma_real ??= []).push(+(e * 100).toFixed(1), +(-n * 100).toFixed(1), +((T.h(e, n) - H0 - 0.1) * 100).toFixed(1), +(rnd() * 360).toFixed(1), +sz.toFixed(4), +sz.toFixed(4));
+}
 mkdirSync('build/ue', { recursive: true });
 for (const [sp, inst] of Object.entries(out)) {
   writeFileSync(`build/ue/Arboles_${sp}.json`, JSON.stringify({ actor: 'Arboles_' + sp, n: inst.length / 6, inst }));

@@ -158,7 +158,6 @@ export async function loadSite(
   for (const s of edif.secciones) {
     list.push({ key: s.key, file: s.file, kind: 'edificios', label: `Edificaciones · sector ${s.key}`, dist: Math.hypot(s.c[0] - LOTE[0], s.c[1] - LOTE[1]) });
   }
-  list.push({ key: 'palmas', file: 'palmas.glb', kind: 'cubierta_pbr', label: 'Palma real · levantamiento', dist: -1 });
   list.push({ key: 'kia_revit', file: 'kia_revit.glb', kind: 'cubierta_pbr', label: 'KIA Motors · modelo Revit', dist: -1 });
   list.push({ key: 'hitos', file: 'hitos.glb', kind: 'cubierta_pbr', label: 'Torre vecina · detalle', dist: -1 });
   list.sort((a, b) => a.dist - b.dist);
