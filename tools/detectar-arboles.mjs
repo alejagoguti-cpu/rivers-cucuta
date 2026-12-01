@@ -74,6 +74,9 @@ for (const v of osm.vias) {
 }
 for (const r of osm.agua) if (r.length > 3) fill(r);
 const LOTE = JSON.parse(readFileSync('build/lote.json', 'utf8'));
+// zona del levantamiento: ahí la vegetación es la levantada (palmas, ARB), no la detectada en la foto
+const LEVJ = existsSync('build/levantamiento.json') ? JSON.parse(readFileSync('build/levantamiento.json', 'utf8')) : null;
+const CASCO = (() => { if (!LEVJ) return []; const P = LEVJ.puntos.map((p) => [p[0], p[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); const lo = [], up = []; for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } for (const p of [...P].reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); } return lo.slice(0, -1).concat(up.slice(0, -1)); })();
 const PALMAS = existsSync('build/palmas.json') ? JSON.parse(readFileSync('build/palmas.json', 'utf8')) : [];
 const pip = (x, y, r) => { let s = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) s = !s; } return s; };
 
@@ -88,6 +91,7 @@ for (let y = 0; y < info.height; y += STEP) for (let x = 0; x < info.width; x +=
   const [e, n] = px2enu(x, y);
   if (Math.abs(e) > LIM || Math.abs(n) > LIM) continue;
   if (pip(e, n, LOTE)) continue;
+  if (CASCO.length && pip(e, n, CASCO)) continue;
   if (PALMAS.some(([pe, pn]) => Math.hypot(pe - e, pn - n) < 4)) continue; // ahí está la palma real del levantamiento
   // porte por densidad de follaje alrededor (15 m): bosque alto, árbol de calle más bajo
   let v = 0, tt = 0;
@@ -114,6 +118,7 @@ for (const c of cand) {
   elegidos.push(t);
   const k = kk(i0, j0); if (!hashG.has(k)) hashG.set(k, []); hashG.get(k).push(t);
 }
+for (const p of (LEVJ ? LEVJ.puntos.filter((q) => q[3] === 'ARB') : [])) elegidos.push([p[0], p[1], 11, 6]);
 // especie por porte (trópico: copas anchas y redondas)
 const META = JSON.parse(readFileSync('C:/Users/aleja/Documents/Codex/2026-11-06/co/web/build/impostors/meta.json', 'utf8'));
 const out = {};

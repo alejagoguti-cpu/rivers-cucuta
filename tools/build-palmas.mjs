@@ -90,7 +90,7 @@ for (let i = 0; i < 90; i++) {
   for (const sgn of [-1, 1]) {
     const x2 = x + Math.cos((ang * Math.PI) / 180) * largo * 0.55, y2 = 128 + sgn * Math.sin(((70 - ang) * Math.PI) / 180) * largo;
     const g = 80 + ((i * 37) % 40);
-    foliolos += `<path d="M${x},128 Q${(x + x2) / 2 + 6},${(128 + y2) / 2} ${x2},${y2}" stroke="rgb(${g - 38},${g + 20},${Math.round(g * 0.35)})" stroke-width="${4.2 - Math.abs(i - 45) * 0.03}" stroke-linecap="round" fill="none"/>`;
+    foliolos += `<path d="M${x},128 Q${(x + x2) / 2 + 6},${(128 + y2) / 2} ${x2},${y2}" stroke="rgb(${g - 20},${g + 40},${Math.round(g * 0.4)})" stroke-width="${4.2 - Math.abs(i - 45) * 0.03}" stroke-linecap="round" fill="none"/>`;
   }
 }
 const hojaPng = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="256"><rect width="1024" height="256" fill="none"/>${foliolos}<line x1="0" y1="128" x2="1024" y2="128" stroke="#7d8a3a" stroke-width="5"/></svg>`)).png().toBuffer();
@@ -98,9 +98,9 @@ const hojaPng = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg"
 const g = new Glb();
 const tex = g.image(hojaPng, 'image/png');
 const mats = {
-  tronco: { pbrMetallicRoughness: { baseColorFactor: [0.72, 0.71, 0.68, 1], metallicFactor: 0, roughnessFactor: 0.85 } },
+  tronco: { doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [0.86, 0.85, 0.81, 1], metallicFactor: 0, roughnessFactor: 0.8 } },
   capitel: { pbrMetallicRoughness: { baseColorFactor: [0.33, 0.47, 0.18, 1], metallicFactor: 0, roughnessFactor: 0.55 } },
-  hoja: { alphaMode: 'MASK', alphaCutoff: 0.4, doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [0.95, 1, 0.9, 1], baseColorTexture: { index: tex }, metallicFactor: 0, roughnessFactor: 0.7 } },
+  hoja: { alphaMode: 'MASK', alphaCutoff: 0.4, doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [1.0, 1.0, 0.92, 1], baseColorTexture: { index: tex }, metallicFactor: 0, roughnessFactor: 0.7 } },
 };
 const prims = [];
 for (const [k, m] of Object.entries(mats)) {
